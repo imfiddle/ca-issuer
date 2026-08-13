@@ -70,7 +70,7 @@ onMounted(async () => {
     <footer class="app-footer">
       <span>v1.0</span>
       <span class="footer-separator" aria-hidden="true">·</span>
-      <span>© {{ copyrightYears }} 张国强</span>
+      <span>© {{ copyrightYears }} 又不聪明还学人家秃顶</span>
       <span class="footer-separator" aria-hidden="true">·</span>
       <a href="/LICENSE.txt" target="_blank" rel="noopener">MIT License</a>
     </footer>
