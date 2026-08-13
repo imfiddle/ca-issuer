@@ -1,0 +1,19 @@
+services:
+  ca-issuer:
+    build: .
+    image: ca-issuer:latest
+    container_name: ca-issuer
+    ports:
+      - "9527:9527"
+    environment:
+      - PORT=9527
+      - BIND_HOST=0.0.0.0
+      - DATA_DIR=/data
+      # 主密码必填，未设置时启动会失败（见 env.example.txt）
+      - MASTER_PASSWORD=${MASTER_PASSWORD:?请先在 .env 中设置 MASTER_PASSWORD}
+      - ALLOWED_IPS=${ALLOWED_IPS:-all}
+      - DEFAULT_ALGORITHM=${DEFAULT_ALGORITHM:-ecdsa-p256}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

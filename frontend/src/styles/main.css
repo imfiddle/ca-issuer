@@ -1,0 +1,272 @@
+/* =============================================
+   main.css —— 全局设计系统（苹果官网简洁风）
+   ---------------------------------------------
+   设计语言：Apple.com 极简美学
+   - 白底黑字 + 大量留白
+   - 系统字体栈（macOS 上即 SF Pro）
+   - 毛玻璃悬浮导航（backdrop-filter）
+   - 苹果蓝 #0071e3 胶囊按钮
+   - 无边框大圆角卡片，靠留白分层
+   - 技术字段保留 JetBrains Mono 等宽（数据专业感）
+   ============================================= */
+
+:root {
+  /* ---- 色板 ---- */
+  --bg: #ffffff;                /* 页面底：白 */
+  --bg-secondary: #f5f5f7;      /* 苹果浅灰（分段控件/输入框底） */
+  --bg-elev: #ffffff;           /* 卡片：白 */
+  --border: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --text: #1d1d1f;              /* 苹果正文黑 */
+  --text-muted: #6e6e73;        /* 次级灰 */
+  --text-faint: #86868b;        /* 弱灰 */
+  --blue: #0071e3;              /* 苹果蓝 */
+  --blue-hover: #0077ed;
+  --blue-bg: rgba(0, 113, 227, 0.08);
+  --success: #1a7f37;
+  --danger: #d70015;            /* 苹果红 */
+  --warn: #b25000;
+  --info: var(--blue);
+
+  /* ---- 字体 ---- */
+  /* -apple-system 在 macOS 上就是 SF Pro，与苹果官网同字体；无外链完全离线 */
+  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* ---- 排版 ---- */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.5rem;      /* 卡片标题 */
+  --text-xl: 2.5rem;      /* 页面大标题 */
+  --leading: 1.5;
+
+  /* ---- 圆角（苹果特征：大圆角 + 胶囊）---- */
+  --radius: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 980px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { color-scheme: light; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--leading);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: var(--blue-bg); }
+
+/* ---- 页面外壳 ---- */
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+
+/* 毛玻璃悬浮导航栏（苹果标志性元素） */
+.app-header {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 32px;
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+.header-left { display: flex; align-items: center; gap: 12px; }
+.header-actions { display: flex; align-items: center; gap: 12px; }
+
+/* 导航栏次级按钮：与状态徽章同构的浅灰胶囊（同字号/内边距/圆角/圆点）
+   注意：必须用 .header-actions 前缀提升特异性，否则会被后定义的 .btn 覆盖 */
+.header-actions .btn-ghost {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 13px; font-weight: 500;
+  font-family: var(--sans);
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text);
+}
+.header-actions .btn-ghost::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(0, 0, 0, 0.4); /* 与徽章圆点同尺寸的深灰点 */
+}
+.header-actions .btn-ghost:hover { background: rgba(0, 0, 0, 0.1); }
+
+/* 简洁圆角方块 Logo（苹果风图标，非印章） */
+.logo {
+  width: 34px; height: 34px;
+  border-radius: 9px;
+  background: var(--blue);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 15px;
+  letter-spacing: 0;
+}
+
+.app-header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.app-header .sub { font-family: var(--mono); font-size: 11px; color: var(--text-faint); margin-top: 1px; letter-spacing: 0; }
+
+.app-main {
+  flex: 1; width: 100%; max-width: 920px; margin: 0 auto;
+  padding: 48px 28px 72px;
+}
+
+.app-footer {
+  width: calc(100% - 56px);
+  max-width: 864px;
+  margin: 0 auto;
+  padding: 22px 0 28px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.app-footer a {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.18s;
+}
+.app-footer a:hover { color: var(--blue); }
+.footer-separator { color: var(--border-strong); }
+
+/* ---- 状态徽标（浅色胶囊，可点击；与 ghost 按钮等高）---- */
+.badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius-pill);
+  font-size: 13px; font-weight: 500;
+  font-family: var(--sans);
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.badge:hover { opacity: 0.8; }
+.badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.ok { color: var(--success); background: rgba(26, 127, 55, 0.08); }
+.badge.warn { color: var(--warn); background: rgba(178, 80, 0, 0.08); }
+.badge.danger { color: var(--danger); background: rgba(215, 0, 21, 0.08); }
+
+/* ---- 卡片（无边框大圆角，靠留白分层）---- */
+.card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 32px 34px;
+  margin-bottom: 24px;
+  animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card-title {
+  font-size: var(--text-lg); font-weight: 600;
+  letter-spacing: -0.015em;
+  margin-bottom: 22px;
+  color: var(--text);
+  display: flex; align-items: baseline; gap: 10px;
+}
+.card-title small {
+  font-family: var(--mono); font-size: var(--text-xs);
+  color: var(--text-faint); font-weight: 400; letter-spacing: 0;
+}
+
+/* ---- 表单 ---- */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.form-group { display: flex; flex-direction: column; gap: 8px; }
+.form-group.full { grid-column: 1 / -1; }
+label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+label .required { color: var(--danger); }
+
+input, select, textarea {
+  padding: 11px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: 15px;
+  font-family: var(--sans);
+  color: var(--text);
+  background: var(--bg-secondary);
+  outline: none;
+  transition: all 0.18s;
+}
+input:focus, select:focus, textarea:focus {
+  background: #fff;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.2);
+}
+input::placeholder, textarea::placeholder { color: var(--text-faint); }
+input:disabled { opacity: 0.5; cursor: not-allowed; }
+textarea { font-family: var(--mono); font-size: var(--text-xs); resize: vertical; line-height: 1.6; }
+
+.hint { font-size: 12px; color: var(--text-faint); }
+.hint.error { color: var(--danger); }
+
+/* ---- 按钮（苹果胶囊）---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 12px 24px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text);
+  font-family: var(--sans); font-size: 15px; font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  user-select: none;
+}
+.btn:hover { background: rgba(0, 0, 0, 0.12); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover { background: var(--blue-hover); }
+
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: #1a8f3e; }
+
+.btn-block { width: 100%; padding: 15px; font-size: var(--text-base); font-weight: 500; }
+
+/* ---- 表格（极简分割线表格）---- */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 13px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
+th {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--text-faint); font-weight: 400;
+  letter-spacing: 0.03em; text-transform: uppercase;
+}
+td { color: var(--text); vertical-align: top; }
+tbody tr { transition: background 0.15s; }
+tbody tr:hover { background: var(--bg-secondary); }
+tr:last-child th, tr:last-child td { border-bottom: none; }
+.empty { text-align: center; color: var(--text-faint); padding: 44px 0; font-size: 14px; }
+
+/* ---- 其他 ---- */
+.mt-16 { margin-top: 16px; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.mono { font-family: var(--mono); font-size: 12px; letter-spacing: 0; }
+pre.code {
+  background: var(--bg-secondary);
+  border: none;
+  border-radius: var(--radius);
+  padding: 16px;
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 1.7;
+  font-family: var(--mono);
+  color: var(--text-muted);
+}
+
+/* ---- 入场动效 ---- */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

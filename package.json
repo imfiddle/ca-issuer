@@ -1,0 +1,23 @@
+{
+  "name": "ca-issuer",
+  "version": "1.0",
+  "description": "私有 CA 证书签发系统（单容器一体化，Node.js 纯 JS 实现，零 shell 依赖）",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node --experimental-sqlite src/index.js",
+    "dev": "node --watch --experimental-sqlite src/index.js",
+    "test": "node --experimental-sqlite scripts/smoke.mjs",
+    "build:frontend": "cd frontend && npm run build",
+    "rotate-password": "node --experimental-sqlite scripts/rotate-master-password.mjs",
+    "backup": "node --experimental-sqlite scripts/backup-data.mjs",
+    "restore": "node --experimental-sqlite scripts/restore-data.mjs",
+    "verify-data": "node --experimental-sqlite scripts/verify-data.mjs"
+  },
+  "dependencies": {
+    "@peculiar/x509": "^1.12.0",
+    "express": "^4.19.2"
+  }
+}
