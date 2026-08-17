@@ -10,7 +10,7 @@
 // =============================================
 
 import { ref, computed, watch, onMounted } from 'vue';
-import { apiGet } from '../api';
+import { apiDelete, apiGet, apiPatch } from '../api';
 import { useToastStore } from '../stores/toast';
 
 const props = defineProps({
@@ -24,6 +24,9 @@ const activeType = ref('tls');
 const visibleCerts = computed(() => certs.value.filter((cert) => (cert.type || 'tls') === activeType.value));
 const tlsCount = computed(() => certs.value.filter((cert) => (cert.type || 'tls') === 'tls').length);
 const codeSigningCount = computed(() => certs.value.filter((cert) => cert.type === 'code-signing').length);
+const editingId = ref(null);
+const noteDraft = ref('');
+const savingNote = ref(false);
 
 /** 拉取证书列表 */
 async function load() {
@@ -31,6 +34,7 @@ async function load() {
   try {
     const res = await apiGet('/api/certs');
     certs.value = res.certs || [];
+    editingId.value = null;
   } catch (err) {
     toast.error(err.message);
   } finally {
@@ -78,6 +82,48 @@ function downloadCert(id) {
   a.click();
 }
 
+function startEditNote(cert) {
+  editingId.value = cert.id;
+  noteDraft.value = cert.note || '';
+}
+
+function cancelEditNote() {
+  editingId.value = null;
+  noteDraft.value = '';
+}
+
+async function saveNote(cert) {
+  if (savingNote.value || editingId.value !== cert.id) return;
+  savingNote.value = true;
+  try {
+    const res = await apiPatch(`/api/certs/${cert.id}`, { note: noteDraft.value });
+    cert.note = res.note || '';
+    toast.success('备注已自动保存');
+    cancelEditNote();
+  } catch (err) {
+    toast.error(err.message);
+  } finally {
+    savingNote.value = false;
+  }
+}
+
+async function removeCert(cert) {
+  const label = cert.note ? `「${cert.note}」` : `「${cert.cn}」`;
+  if (!window.confirm(`确定删除证书${label}？\n服务器保存的证书文件和清单记录会被删除；已下载或部署到其他设备的证书不会被撤销。`)) return;
+  const confirmation = window.prompt(`为防止误删，请输入 DELETE 确认删除证书「${cert.cn}」`);
+  if (confirmation !== 'DELETE') {
+    if (confirmation !== null) toast.info('删除已取消：确认文本不匹配');
+    return;
+  }
+  try {
+    await apiDelete(`/api/certs/${cert.id}`);
+    certs.value = certs.value.filter((item) => item.id !== cert.id);
+    toast.success('证书已删除');
+  } catch (err) {
+    toast.error(err.message);
+  }
+}
+
 </script>
 
 <template>
@@ -105,26 +151,62 @@ function downloadCert(id) {
       <p>暂无已签发的{{ activeType === 'tls' ? ' TLS 证书' : '软件签名证书' }}</p>
     </div>
 
-    <table v-else>
+    <table v-else class="cert-table">
+      <colgroup>
+        <col :class="activeType === 'tls' ? 'name-col tls-name-col' : 'name-col code-name-col'" />
+        <col v-if="activeType === 'tls'" class="san-col" />
+        <col class="algorithm-col" />
+        <col class="ca-col" />
+        <col class="expiry-col" />
+        <col class="note-col" />
+        <col class="actions-col" />
+      </colgroup>
       <thead>
         <tr>
           <th>{{ activeType === 'tls' ? '通用名称' : '软件发布者' }}</th>
           <th v-if="activeType === 'tls'">SAN</th>
-          <th>算法</th>
-          <th>签发 CA</th>
-          <th>过期时间</th>
-          <th style="width: 88px"></th>
+          <th class="algorithm-col">算法</th>
+          <th class="ca-col">签发 CA</th>
+          <th class="expiry-col">过期时间</th>
+          <th>备注 / 用途</th>
+          <th class="cert-actions" style="width: 42px"></th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="cert in visibleCerts" :key="cert.id">
           <td class="mono">{{ cert.cn }}</td>
           <td v-if="activeType === 'tls'" class="hint" style="word-break: break-all">{{ parseSan(cert.san) }}</td>
-          <td>{{ cert.algorithm }}</td>
-          <td class="mono" :title="cert.ca_subject || '无法确认签发 CA'">{{ caName(cert) }}</td>
-          <td>{{ fmt(cert.not_after) }}</td>
-          <td>
-            <button class="btn btn-mini" @click="downloadCert(cert.id)">证书</button>
+          <td class="algorithm-col">{{ cert.algorithm }}</td>
+          <td class="ca-col mono" :title="cert.ca_subject || '无法确认签发 CA'">{{ caName(cert) }}</td>
+          <td class="expiry-col">{{ fmt(cert.not_after) }}</td>
+          <td class="note-cell">
+            <template v-if="editingId === cert.id">
+              <input
+                v-model="noteDraft"
+                class="note-input"
+                maxlength="200"
+                autofocus
+                :disabled="savingNote"
+                @blur="saveNote(cert)"
+                @keyup.enter.prevent="saveNote(cert)"
+                @keyup.esc.stop="cancelEditNote"
+              />
+            </template>
+            <template v-else>
+              <span
+                class="note-text"
+                :class="{ 'note-empty': !cert.note }"
+                :title="cert.note || '点击填写备注'"
+                @click="startEditNote(cert)"
+              >{{ cert.note || '未填写' }}</span>
+            </template>
+          </td>
+          <td class="cert-actions">
+            <details class="cert-menu">
+              <summary aria-label="更多操作">⋯</summary>
+              <button type="button" @click="downloadCert(cert.id)">下载证书</button>
+              <button type="button" @click="removeCert(cert)">删除证书</button>
+            </details>
           </td>
         </tr>
       </tbody>
@@ -133,7 +215,31 @@ function downloadCert(id) {
 </template>
 
 <style scoped>
-.btn-mini { padding: 8px 14px; font-size: 13px; }
+.cert-table th, .cert-table td { padding: 10px 8px; font-size: 13px; }
+.cert-table { table-layout: fixed; }
+.cert-table th.cert-actions, .cert-table td.cert-actions { padding-right: 0; text-align: right; white-space: nowrap; }
+.cert-table .tls-name-col { width: 16%; }
+.cert-table .san-col { width: 24%; }
+.cert-table .code-name-col { width: 28%; }
+.cert-table .algorithm-col { width: 13%; min-width: 108px; }
+.cert-table .ca-col { width: 10%; min-width: 110px; }
+.cert-table .expiry-col { width: 19%; }
+.cert-table .note-col { width: 17%; }
+.cert-table .actions-col { width: 42px; }
+.cert-table .algorithm-col, .cert-table .ca-col, .cert-table .expiry-col { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-mini { padding: 7px 10px; font-size: 12px; }
+.note-cell { min-width: 150px; max-width: 240px; }
+.note-text { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; white-space: nowrap; cursor: text; }
+.note-empty { color: var(--text-faint); }
+.note-input { width: 100%; min-width: 120px; box-sizing: border-box; padding: 6px 8px; font-size: 12px; }
+.cert-menu { position: relative; display: inline-block; margin-left: 4px; vertical-align: middle; }
+.cert-menu summary { width: 28px; height: 28px; border-radius: 7px; color: var(--text-muted); cursor: pointer; font-size: 18px; line-height: 24px; list-style: none; text-align: center; }
+.cert-menu summary::-webkit-details-marker { display: none; }
+.cert-menu summary:hover { background: var(--bg-secondary); color: var(--text); }
+.cert-menu button { display: block; position: absolute; z-index: 2; right: 0; min-width: 104px; padding: 8px 10px; border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer; font: 13px var(--sans); text-align: left; }
+.cert-menu button:first-of-type { top: 32px; border-radius: 7px 7px 0 0; }
+.cert-menu button:last-of-type { top: 65px; border-top: 0; border-radius: 0 0 7px 7px; color: var(--danger); }
+.cert-menu button:hover { background: var(--bg-secondary); }
 .empty-mark {
   font-family: var(--mono);
   font-size: 44px;

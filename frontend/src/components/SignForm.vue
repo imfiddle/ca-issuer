@@ -26,6 +26,7 @@ const MAX_TLS_DAYS = 825;
 const form = ref({
   commonName: '',
   organization: '',
+  note: '',
   days: 365,
   algorithm: 'ecdsa-p256',
 });
@@ -76,6 +77,7 @@ async function handleSubmit() {
       type: activeType.value,
       commonName: cn,
       organization: activeType.value === 'code-signing' ? form.value.organization.trim() : '',
+      note: form.value.note.trim(),
       sanDomains: sanDomains.value.filter((d) => d.trim()),
       sanIPs: sanIPs.value.filter((ip) => ip.trim()),
       days: form.value.days,
@@ -156,6 +158,12 @@ function downloadPrivateKey() {
       <div v-if="activeType === 'code-signing'" class="form-group full">
         <label>组织名称 (O) <span class="optional">可选</span></label>
         <input v-model="form.organization" placeholder="如 Example Company" />
+      </div>
+
+      <div class="form-group full">
+        <label>备注 / 用途 <span class="optional">可选</span></label>
+        <input v-model="form.note" maxlength="200" placeholder="如：家庭 NAS 管理后台 / WSUS 第三方更新签名" />
+        <span class="hint">仅用于已签发证书清单管理，不会写入证书内容；签发后仍可修改。</span>
       </div>
 
       <div class="form-group">

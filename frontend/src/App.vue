@@ -68,7 +68,7 @@ onMounted(async () => {
     </main>
 
     <footer class="app-footer">
-      <span>v1.0</span>
+      <span>v1.1</span>
       <span class="footer-separator" aria-hidden="true">·</span>
       <span>© {{ copyrightYears }} 又不聪明还学人家秃顶</span>
       <span class="footer-separator" aria-hidden="true">·</span>

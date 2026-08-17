@@ -6,7 +6,7 @@ import { Router } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { signCertificate } from '../signer.js';
-import { listCerts, audit } from '../db.js';
+import { listCerts, updateCertNote, deleteCert, audit } from '../db.js';
 import { ALGORITHMS, SERVER_ALGORITHM_NAMES } from '../algorithms.js';
 
 // 证书 ID 只允许字母数字和下划线（防路径穿越）
@@ -30,6 +30,32 @@ export function createCertRouter(ctx) {
   // GET /api/certs —— 已签发证书列表（SQLite 查询，毫秒级）
   router.get('/', (req, res) => {
     res.json({ success: true, certs: listCerts() });
+  });
+
+  // PATCH /api/certs/:id —— 修改管理备注（不改变证书内容）
+  router.patch('/:id', (req, res) => {
+    const { id } = req.params;
+    if (!ID_RE.test(id)) return res.status(400).json({ success: false, error: '非法的证书 ID' });
+    try {
+      const result = updateCertNote(id, req.body?.note);
+      audit('update_cert_note', `${id}:${result.note}`, req.ip, req.headers['user-agent'] || '');
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  // DELETE /api/certs/:id —— 删除服务器保存的证书记录与证书文件
+  router.delete('/:id', (req, res) => {
+    const { id } = req.params;
+    if (!ID_RE.test(id)) return res.status(400).json({ success: false, error: '非法的证书 ID' });
+    try {
+      const result = deleteCert(ctx.dataDir, id);
+      audit('delete_cert', id, req.ip, req.headers['user-agent'] || '');
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
   });
 
   // GET /api/certs/:id/cert —— 下载证书文件（明文 PEM）

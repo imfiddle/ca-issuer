@@ -1,6 +1,6 @@
 {
   "name": "ca-issuer",
-  "version": "1.0",
+  "version": "1.1",
   "description": "私有 CA 证书签发系统（单容器一体化，Node.js 纯 JS 实现，零 shell 依赖）",
   "type": "module",
   "engines": {

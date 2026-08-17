@@ -56,7 +56,8 @@ export function initDb(dataDir) {
       algorithm  TEXT,               -- 签发算法
       not_before TEXT,               -- 生效时间（ISO）
       not_after  TEXT,               -- 过期时间（ISO）
-      created_at TEXT                -- 记录创建时间（ISO）
+      created_at TEXT,               -- 记录创建时间（ISO）
+      note       TEXT DEFAULT ''     -- 管理备注/用途（不写入证书）
     );
 
     -- audit_logs: 审计日志（签发/导入等敏感操作）
@@ -77,6 +78,9 @@ export function initDb(dataDir) {
   }
   if (!certColumns.some((column) => column.name === 'type')) {
     db.exec("ALTER TABLE certs ADD COLUMN type TEXT DEFAULT 'tls';");
+  }
+  if (!certColumns.some((column) => column.name === 'note')) {
+    db.exec("ALTER TABLE certs ADD COLUMN note TEXT DEFAULT '';");
   }
   const caColumns = db.prepare('PRAGMA table_info(cas)').all();
   if (!caColumns.some((column) => column.name === 'deleted')) {
@@ -228,11 +232,51 @@ export function listCerts() {
     SELECT certs.id, COALESCE(certs.type, 'tls') AS type,
       certs.subject, certs.cn, certs.san, certs.algorithm,
       certs.not_before, certs.not_after, certs.created_at,
-      certs.ca_id, cas.subject AS ca_subject
+      certs.ca_id, cas.subject AS ca_subject, COALESCE(certs.note, '') AS note
     FROM certs
     LEFT JOIN cas ON cas.id = certs.ca_id
     ORDER BY certs.created_at DESC
   `).all();
+}
+
+/** 更新证书管理备注；备注只存在元数据中，不会改变已经签发的证书。 */
+export function updateCertNote(id, note) {
+  const row = getDb().prepare('SELECT id FROM certs WHERE id = ?').get(id);
+  if (!row) throw new Error('证书不存在');
+  if (typeof note !== 'string') throw new Error('备注必须是文本');
+  const value = note.trim();
+  if (value.length > 200) throw new Error('备注不能超过 200 个字符');
+  getDb().prepare('UPDATE certs SET note = ? WHERE id = ?').run(value, id);
+  return { success: true, id, note: value };
+}
+
+/** 删除证书清单记录及服务器保存的证书文件；不会撤销已交付到外部设备的证书。 */
+export function deleteCert(dataDir, id) {
+  const row = getDb().prepare('SELECT id FROM certs WHERE id = ?').get(id);
+  if (!row) throw new Error('证书不存在');
+
+  const certPath = path.join(dataDir, 'certs', `${id}.crt`);
+  const staged = `${certPath}.deleting-${Date.now().toString(36)}`;
+  let moved = false;
+  try {
+    if (fs.existsSync(certPath)) {
+      fs.renameSync(certPath, staged);
+      moved = true;
+    }
+    getDb().exec('BEGIN IMMEDIATE');
+    try {
+      getDb().prepare('DELETE FROM certs WHERE id = ?').run(id);
+      getDb().exec('COMMIT');
+    } catch (err) {
+      getDb().exec('ROLLBACK');
+      throw err;
+    }
+  } catch (err) {
+    if (moved && fs.existsSync(staged)) fs.renameSync(staged, certPath);
+    throw err;
+  }
+  if (moved && fs.existsSync(staged)) fs.unlinkSync(staged);
+  return { success: true, id };
 }
 
 /**

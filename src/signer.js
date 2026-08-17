@@ -73,7 +73,7 @@ async function importPrivateKey(pem) {
 
 /**
  * 签发 TLS 或软件代码签名证书（核心流程）
- * @param {object} input { type, commonName, organization, sanDomains[], sanIPs[], days, algorithm }
+ * @param {object} input { type, commonName, organization, sanDomains[], sanIPs[], days, algorithm, note }
  * @param {object} ctx { dataDir, masterPassword }
  * @returns {object} { certId, certificatePem, privateKeyPem, serial, notBefore, notAfter }
  */
@@ -96,6 +96,8 @@ export async function signCertificate(input, ctx) {
 
   const organization = typeof input.organization === 'string' ? input.organization.trim() : '';
   if (organization.length > 128) throw new Error('组织名称 (O) 不能超过 128 个字符');
+  const note = typeof input.note === 'string' ? input.note.trim() : '';
+  if (note.length > 200) throw new Error('备注不能超过 200 个字符');
 
   const sanDomains = isTls ? stringArray(input.sanDomains ?? [], 'SAN 域名') : [];
   const sanIPs = isTls ? stringArray(input.sanIPs ?? [], 'SAN IP') : [];
@@ -245,8 +247,8 @@ export async function signCertificate(input, ctx) {
     publishExclusive(certPath, certificatePem, 0o644);
     published = true;
     db.prepare(
-      `INSERT INTO certs (id, type, ca_id, serial, subject, cn, san, algorithm, not_before, not_after, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO certs (id, type, ca_id, serial, subject, cn, san, algorithm, not_before, not_after, created_at, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       certId,
@@ -259,7 +261,8 @@ export async function signCertificate(input, ctx) {
       algorithm,
       notBefore.toISOString(),
       notAfter.toISOString(),
-      new Date().toISOString()
+      new Date().toISOString(),
+      note
     );
     db.exec('COMMIT');
   } catch (err) {
@@ -278,6 +281,7 @@ export async function signCertificate(input, ctx) {
     notBefore: notBefore.toISOString(),
     notAfter: notAfter.toISOString(),
     subject: cert.subject.toString(),
+    note,
   };
 }
 

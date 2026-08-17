@@ -14,7 +14,7 @@ export function createSystemRouter(ctx) {
     const ca = getCaStatus(ctx.dataDir);
     res.json({
       success: true,
-      version: '1.0',
+      version: '1.1',
       caReady: ca.ready,
       ca: ca.info
         ? { ...ca.info, remainingDays: Math.max(0, Math.floor((new Date(ca.info.notAfter).getTime() - Date.now()) / 86400000)) }

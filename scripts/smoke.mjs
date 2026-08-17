@@ -7,7 +7,7 @@ import express from 'express';
 import { execSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import * as x509 from '@peculiar/x509';
-import { initDb, getDb, listCerts, backfillCertCaIds, checkStorageConsistency } from '../src/db.js';
+import { initDb, getDb, listCerts, updateCertNote, deleteCert, backfillCertCaIds, checkStorageConsistency } from '../src/db.js';
 import { encryptSecret, decryptSecret } from '../src/crypto.js';
 import { generateRootCa, importRootCa, getCaStatus, getActiveCa, activateCa, deleteCa, caPaths } from '../src/ca.js';
 import { signCertificate, signServerCert } from '../src/signer.js';
@@ -220,11 +220,15 @@ for (const name of rollbackKeys) {
 assert(injectedFailure && allOldKeysWork && !fs.readdirSync(rollbackCasDir).some((name) => name.includes('.rotation-')), '中途失败后全部私钥回滚到旧密码');
 
 console.log('== 5. 签发服务器证书（域名 + IP SAN）==');
-const signed = await signServerCert({ commonName: 'web.example.com', sanDomains: ['WEB.EXAMPLE.COM', 'www.example.com'], sanIPs: ['192.168.1.100', '192.168.1.100'], days: 365, algorithm: 'ecdsa-p256' }, ctx);
+const signed = await signServerCert({ commonName: 'web.example.com', sanDomains: ['WEB.EXAMPLE.COM', 'www.example.com'], sanIPs: ['192.168.1.100', '192.168.1.100'], days: 365, algorithm: 'ecdsa-p256', note: '主站 TLS' }, ctx);
 const firstCaId = getActiveCa().id;
 assert(!!signed.certificatePem, '返回证书 PEM');
 assert(!!signed.privateKeyPem, '返回私钥 PEM');
 assert(!fs.existsSync(path.join(tmp, 'certs', signed.certId + '.key')), '私钥未落盘');
+assert(signed.note === '主站 TLS', '签发结果返回备注');
+assert(listCerts().find((row) => row.id === signed.certId)?.note === '主站 TLS', '证书清单保存备注');
+assert(updateCertNote(signed.certId, '已更新用途').note === '已更新用途', '证书备注可以编辑');
+assert(listCerts().find((row) => row.id === signed.certId)?.note === '已更新用途', '编辑后的备注可查询');
 const cert = new x509.X509Certificate(signed.certificatePem);
 const sanExt = cert.getExtension('2.5.29.17');
 assert(!!sanExt, '证书含 SAN 扩展');
@@ -305,11 +309,17 @@ catch (e) { numericNameRejected = true; assert(e.message.includes('合法 IP'), 
 if (!numericNameRejected) assert(false, '纯数字 CN 不应签发证书');
 assert(getDb().prepare('SELECT COUNT(*) AS n FROM certs').get().n === certCountBeforeInvalidName, '非法 CN 未产生证书记录');
 
-console.log('== 7. 有效期超限拦截（根 CA 1000 天）==');
+console.log('== 7. 有效期超限拦截（TLS 最长 825 天）==');
 let rej = false;
-try { await signServerCert({ commonName: 'x.example.com', sanDomains: [], sanIPs: [], days: 2000, algorithm: 'ecdsa-p256' }, ctx); }
-catch (e) { rej = true; assert(e.message.includes('剩余'), `超限被拒: ${e.message}`); }
+try { await signServerCert({ commonName: 'x.example.com', sanDomains: [], sanIPs: [], days: 826, algorithm: 'ecdsa-p256' }, ctx); }
+catch (e) { rej = true; assert(e.message.includes('825'), `超限被拒: ${e.message}`); }
 if (!rej) assert(false, '超限应被拒绝');
+
+const deletable = await signServerCert({ commonName: 'delete-me.example.com', days: 30, algorithm: 'ecdsa-p256', note: '临时测试' }, ctx);
+const deletablePath = path.join(tmp, 'certs', `${deletable.certId}.crt`);
+assert(fs.existsSync(deletablePath), '待删除证书文件存在');
+deleteCert(tmp, deletable.certId);
+assert(!fs.existsSync(deletablePath) && !listCerts().some((row) => row.id === deletable.certId), '证书记录和文件可以删除');
 
 console.log('== 8. 导入已有根 CA ==');
 const activePaths = caPaths(tmp, getActiveCa().id);

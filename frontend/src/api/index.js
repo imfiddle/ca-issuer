@@ -33,3 +33,7 @@ export const apiPost = (path, body) =>
 
 /** DELETE 请求（用于删除根 CA） */
 export const apiDelete = (path) => request(path, { method: 'DELETE' });
+
+/** PATCH 请求（用于更新证书管理备注） */
+export const apiPatch = (path, body) =>
+  request(path, { method: 'PATCH', body: JSON.stringify(body) });
